@@ -1,0 +1,171 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مختبر العزم - مدرسة المناهج</title>
+    <style>
+        :root { --primary: #1e3a8a; --accent: #b91c1c; --success: #047857; --bg: #f8fafc; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); padding: 20px; color: #1e293b; }
+        
+        .school-header { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; border-right: 8px solid var(--primary); }
+        .school-info h2 { margin: 0; color: var(--primary); }
+        .prepared-by { text-align: left; font-weight: bold; color: var(--accent); }
+
+        .wrapper { max-width: 1100px; margin: auto; background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        .main-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 30px; }
+        @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+
+        .sim-container { background: white; border-radius: 15px; border: 2px solid #e2e8f0; padding: 15px; text-align: center; }
+        canvas { width: 100%; height: auto; background: #fafafa; border-radius: 10px; border: 1px solid #cbd5e1; }
+        
+        .display-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 15px; }
+        .card { background: var(--primary); color: white; padding: 12px; border-radius: 10px; }
+        .card span { display: block; font-size: 1.3em; font-weight: bold; }
+
+        .controls { background: #f8fafc; padding: 20px; border-radius: 15px; border: 1px solid #e2e8f0; }
+        .control-item { margin-bottom: 20px; }
+        input[type="range"] { width: 100%; cursor: pointer; }
+
+        .problem-engine { margin-top: 30px; padding: 25px; border: 3px solid var(--primary); border-radius: 15px; background: #eff6ff; }
+        .question-text { font-size: 1.2em; color: #1e3a8a; margin-bottom: 20px; font-weight: 500; }
+        input[type="number"] { padding: 12px; border: 2px solid #bfdbfe; border-radius: 8px; width: 140px; }
+        
+        button { padding: 12px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-check { background: var(--success); color: white; }
+        .btn-new { background: var(--primary); color: white; margin-top: 15px; width: 100%; }
+        #feedback { margin-top: 15px; font-weight: bold; padding: 10px; border-radius: 8px; display: none; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="school-header">
+    <div class="school-info">
+        <h2>شركة عطاء التعليمية</h2>
+        <p>مدرسة المناهج الثانوي بنين - قسم الفيزياء</p>
+    </div>
+    <div class="prepared-by">إعداد: أ/ محمود شفيق مشرف</div>
+</div>
+
+<div class="wrapper">
+    <div class="main-grid">
+        <div class="sim-container">
+            <canvas id="simCanvas" width="600" height="400"></canvas>
+            <div class="display-cards">
+                <div class="card">العزم (τ) <span id="tDisplay">0</span></div>
+                <div class="card">الذراع (L) <span id="lDisplay">0</span></div>
+                <div class="card">القوة (F) <span id="fDisplay">0</span></div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <h3>المختبر التفاعلي</h3>
+            <div class="control-item">
+                <label>القوة (F): <b id="fVal">50</b> N</label>
+                <input type="range" id="fInput" min="1" max="200" value="50">
+            </div>
+            <div class="control-item">
+                <label>نصف القطر (r): <b id="rVal">0.50</b> m</label>
+                <input type="range" id="rInput" min="0.1" max="2.0" step="0.05" value="0.5">
+            </div>
+            <div class="control-item">
+                <label>الزاوية (θ): <b id="aVal">90</b>°</label>
+                <input type="range" id="aInput" min="0" max="180" value="90">
+            </div>
+        </div>
+    </div>
+
+    <div class="problem-engine">
+        <h3>مولد المسائل اللانهائي (مطلوب متغير)</h3>
+        <div id="qText" class="question-text">جاري التحميل...</div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <input type="number" id="userIn" placeholder="القيمة">
+            <span id="unitLabel" style="font-weight: bold;"></span>
+            <button class="btn-check" onclick="checkAns()">تحقق</button>
+        </div>
+        <div id="feedback"></div>
+        <button class="btn-new" onclick="generateProblem()">مسألة جديدة بمجهول مختلف ➔</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    let targetVal = 0;
+
+    function draw() {
+        const F = parseFloat(document.getElementById('fInput').value);
+        const r = parseFloat(document.getElementById('rInput').value);
+        const deg = parseFloat(document.getElementById('aInput').value);
+        const rad = deg * (Math.PI / 180);
+
+        const L = (r * Math.sin(rad)).toFixed(2);
+        const T = (F * L).toFixed(2);
+
+        document.getElementById('fVal').innerText = F;
+        document.getElementById('rVal').innerText = r;
+        document.getElementById('aVal').innerText = deg;
+        document.getElementById('tDisplay').innerText = T + " N.m";
+        document.getElementById('lDisplay').innerText = L + " m";
+        document.getElementById('fDisplay').innerText = F + " N";
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const cx = 100, cy = 200, scale = 150;
+
+        // رسم المحور والذراع
+        ctx.beginPath();
+        ctx.arc(cx, cy, 10, 0, Math.PI*2);
+        ctx.fillStyle = '#1e3a8a'; ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + r * scale, cy);
+        ctx.lineWidth = 15; ctx.strokeStyle = '#e2e8f0'; ctx.lineCap = 'round'; ctx.stroke();
+
+        // رسم سهم القوة
+        const fx = cx + r * scale;
+        const arrowLen = (F/200) * 100;
+        const endX = fx + Math.cos(-rad) * arrowLen;
+        const endY = cy + Math.sin(-rad) * arrowLen;
+
+        ctx.beginPath();
+        ctx.moveTo(fx, cy);
+        ctx.lineTo(endX, endY);
+        ctx.lineWidth = 5; ctx.strokeStyle = '#b91c1c'; ctx.stroke();
+    }
+
+    function generateProblem() {
+        document.getElementById('feedback').style.display = 'none';
+        document.getElementById('userIn').value = "";
+        const type = Math.floor(Math.random() * 4);
+        const f = Math.floor(Math.random() * 70) + 20;
+        const r = parseFloat((Math.random() * 1.2 + 0.3).toFixed(2));
+        const ang = [30, 45, 90][Math.floor(Math.random() * 3)];
+        const rad = ang * (Math.PI / 180);
+        const l = parseFloat((r * Math.sin(rad)).toFixed(2));
+        const t = parseFloat((f * l).toFixed(2));
+
+        let q = ""; let unit = "";
+        if(type === 0) { q = `احسب العزم (τ) لقوة ${f}N تؤثر بزاوية ${ang}° على بعد ${r}m.`; targetVal = t; unit = "N.m"; }
+        else if(type === 1) { q = `إذا كان العزم ${t}N.m والبعد ${r}m والزاوية ${ang}°، فما مقدار القوة (F)؟`; targetVal = f; unit = "N"; }
+        else if(type === 2) { q = `قوة ${f}N ولدت عزماً ${t}N.m بزاوية ${ang}°، ما بعد نقطة التأثير (r)؟`; targetVal = r; unit = "m"; }
+        else { q = `أوجد طول ذراع القوة (L) إذا كان طول المفتاح ${r}m وزاوية التأثير ${ang}°.`; targetVal = l; unit = "m"; }
+        
+        document.getElementById('qText').innerHTML = `<b>المسألة:</b> ${q}`;
+        document.getElementById('unitLabel').innerText = unit;
+    }
+
+    function checkAns() {
+        const val = parseFloat(document.getElementById('userIn').value);
+        const f = document.getElementById('feedback');
+        f.style.display = 'block';
+        if(Math.abs(val - targetVal) < 0.2) { f.innerText = "✅ صحيح!"; f.style.background = "#dcfce7"; }
+        else { f.innerText = `❌ خطأ، الحل هو ${targetVal}`; f.style.background = "#fee2e2"; }
+    }
+
+    document.querySelectorAll('input').forEach(i => i.addEventListener('input', draw));
+    draw(); generateProblem();
+</script>
+</body>
+</html>
